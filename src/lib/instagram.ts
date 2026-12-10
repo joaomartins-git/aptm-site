@@ -1,3 +1,8 @@
+
+import 'server-only'
+
+import { getStoredInstagramToken } from '@/lib/instagramTokenService'
+
 export interface InstagramPost {
   id: string
   image: string
@@ -33,19 +38,20 @@ interface InstagramApiResponse {
 /**
  * Fetch the latest Instagram posts for APTM.
  *
- * This function runs on the server and uses the Instagram
- * access token stored in environment variables.
+ * The Instagram access token is retrieved from the encrypted
+ * database token store and decrypted server-side.
  */
 export async function fetchInstagramMedia(): Promise<InstagramPost[]> {
-  const accessToken = process.env.IG_ACCESS_TOKEN
   const userId = process.env.IG_USER_ID
 
-  if (!accessToken || !userId) {
+  if (!userId) {
     console.warn(
-      'Instagram integration not configured: IG_ACCESS_TOKEN or IG_USER_ID is missing.'
+      'Instagram integration not configured: IG_USER_ID is missing.'
     )
     return []
   }
+
+  const accessToken = await getStoredInstagramToken()
 
   const url =
     `https://graph.instagram.com/${userId}/media` +
@@ -60,23 +66,34 @@ export async function fetchInstagramMedia(): Promise<InstagramPost[]> {
   })
 
   if (!response.ok) {
-    if (response.status === 400) {
-      throw new Error('Invalid Instagram access token or user ID')
+    const responseBody = await response.text()
+
+    let errorMessage = 'Unknown Instagram API error'
+    let errorCode: number | string = 'unknown'
+    let errorSubcode: number | string = 'unknown'
+
+    try {
+      const parsed = JSON.parse(responseBody)
+
+      if (parsed.error) {
+        errorMessage = parsed.error.message || errorMessage
+        errorCode = parsed.error.code ?? errorCode
+        errorSubcode = parsed.error.error_subcode ?? errorSubcode
+      }
+    } catch {
+      errorMessage = responseBody || errorMessage
     }
 
-    if (response.status === 401) {
-      throw new Error('Instagram access token expired')
-    }
+    console.error('Instagram API diagnostic:', {
+      status: response.status,
+      message: errorMessage,
+      code: errorCode,
+      subcode: errorSubcode,
+    })
 
-    if (response.status === 403) {
-      throw new Error('Instagram access forbidden')
-    }
-
-    if (response.status >= 500) {
-      throw new Error('Instagram API temporarily unavailable')
-    }
-
-    throw new Error(`Instagram API error: ${response.status}`)
+    throw new Error(
+      `Instagram API error ${response.status}: ${errorMessage} (code: ${errorCode}, subcode: ${errorSubcode})`
+    )
   }
 
   const data: InstagramApiResponse = await response.json()

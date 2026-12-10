@@ -122,6 +122,8 @@ export const news = pgTable('news', {
   excerpt: varchar('excerpt', { length: 500 }),
   content: text('content').notNull(),
   imageUrl: varchar('image_url', { length: 500 }).notNull(),
+  // Whether visitors can see this article
+  isPublished: boolean('is_published').notNull().default(true),
   publishedAt: timestamp('published_at').defaultNow().notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull()
 });
@@ -173,3 +175,29 @@ export const newsImagesRelations = relations(newsImages, ({ one }) => ({
     references: [news.id],
   }),
 }));
+
+
+export const instagramTokenStore = pgTable('instagram_token_store', {
+  id: varchar('id', { length: 50 }).primaryKey().default('primary'),
+
+  // AES-256-GCM encrypted access token
+  encryptedToken: text('encrypted_token').notNull(),
+  encryptionIv: varchar('encryption_iv', { length: 32 }).notNull(),
+  encryptionAuthTag: varchar('encryption_auth_tag', { length: 32 }).notNull(),
+
+  // Token lifecycle information
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  lastRefreshedAt: timestamp('last_refreshed_at', { withTimezone: true }),
+  lastRefreshAttemptAt: timestamp('last_refresh_attempt_at', { withTimezone: true }),
+
+  // Diagnostic information; never store the access token here
+  lastRefreshError: text('last_refresh_error'),
+
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .defaultNow()
+    .notNull()
+    .$onUpdate(() => new Date()),
+});
+
+export type InstagramTokenStore = typeof instagramTokenStore.$inferSelect;
+export type NewInstagramTokenStore = typeof instagramTokenStore.$inferInsert;
