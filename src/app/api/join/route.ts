@@ -394,14 +394,14 @@ export async function POST(request: NextRequest) {
           to: string[]
           subject: string
           html: string
-          reply_to: string
+          replyTo: string
           attachments?: { filename: string; content: Buffer }[]
         } = {
           from: 'APTM Join Form <onboarding@resend.dev>',
           to: [contactRecipient],
           subject: `Nova candidatura de sócio: ${data.nome}`,
           html: emailHtml,
-          reply_to: data.email
+          replyTo: data.email
         }
 
         // Add attachment if available
